@@ -1,7 +1,5 @@
 # Курсовой проект: Разработка программы табулирования функции
 
-**Тема:** Подзадача 1. Табулирование функций $F_Y(x)$ и $F_V(x)$ 
-
 ## Ссылка на Google Disk
 [Открыть папку проекта на Google Диск](https://drive.google.com/drive/folders/1kk7134HMowzUzSRashyuy6YjVM_98aS_?usp=drive_link)
 
