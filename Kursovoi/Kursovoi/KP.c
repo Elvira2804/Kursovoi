@@ -31,10 +31,10 @@ double calc_v(double x);
 int is_in_domain(TFun pfn, double x);
 int parse_bounds(char left_br, char right_br);
 int calc_tab_interval(TFun pfn, double start_x, double end_x, double step_h, int bound_mode, double* px, double* py, int* pvalid);
-int fill_plot_canvas(double x_left, double x_right, TFun pfn, char canvas[PLOT_W][PLOT_H], double* pymin, double* pymax);
+int fill_plot_canvas(double x_left, double x_right, TFun pfn, char canvas[PLOT_W][PLOT_H]);
 int fill_ten_steps(TFun pfn, double x_min, double step_dx, double* px, double* py, int* pvalid);
 int fill_random_points(TFun pfn, double x_min, double x_max, int count_n, double* px, double* py, int* pvalid);
-int find_max_interval(TFun pfn, double start_x, double end_x, double step_h, double* pmax_x, double* pmax_y);
+double find_max_interval(TFun pfn, double start_x, double end_x, double step_h);
 int find_arg_linear(TFun pfn, double start_x, double end_x, double step_h, double target_y, double tol_eps, double* pfound_x, double* pfound_y, int max_count);
 int delete_repeats(int* parr, int size);
 
@@ -51,7 +51,6 @@ int main()
 	int size;                       /* исходный размер динамического массива */
 	int updated_size;               /* размер массива после удаления повторов */
 	int capacity;                   /* расчетная емкость динамического массива */
-	int found_max;                  /* флаг успешного нахождения максимума */
 	int plot_ok;                    /* флаг успешного построения графика */
 	int input_ok;                   /* флаг корректности ручного ввода массива */
 	int i, j;
@@ -61,9 +60,6 @@ int main()
 	double step_h;                  /* шаг изменения аргумента */
 	double target_y;                /* искомое значение функции при поиске */
 	double tol_eps;                 /* точность линейного поиска */
-	double ymin;                    /* минимум функции на графике */
-	double ymax;                    /* максимум функции на графике */
-	double max_x;                   /* аргумент точки максимума */
 	double max_y;                   /* максимальное значение функции */
 	double* px = 0;                 /* динамический массив аргументов */
 	double* py = 0;                 /* динамический массив значений функции */
@@ -194,7 +190,7 @@ int main()
 		printf("2. Табулировать функцию %c(x)\n", fn_name);
 		printf("3. Построить график функции %c(x)\n", fn_name);
 		puts("4. Специальные режимы расчета");
-		puts("5. Дополнительные опции (поиск экстремума и аргумента)");
+		puts("5. Дополнительные опции (поиск значений)");
 		puts("0. Вернуться к выбору функции");
 		printf("Ваш выбор: ");
 
@@ -298,13 +294,12 @@ int main()
 				break;
 			}
 
-			plot_ok = fill_plot_canvas(start_x, end_x, pactive_fn, canvas, &ymin, &ymax);
+			plot_ok = fill_plot_canvas(start_x, end_x, pactive_fn, canvas);
 			if (!plot_ok) {
 				puts("\nОшибка: невозможно построить график, на интервале нет точек в ОДЗ.");
 			}
 			else {
 				printf("\nГрафик функции %c(x) на [%.2lf; %.2lf]:\n", fn_name, start_x, end_x);
-				printf("Масштаб по Y: от %.4lf (низ) до %.4lf (верх)\n", ymin, ymax);
 				puts("Оси: ось X вправо (->), ось Y вверх (^)\n");
 				for (j = 0; j < PLOT_H; j++) {
 					for (i = 0; i < PLOT_W; i++) {
@@ -445,7 +440,7 @@ int main()
 			break;
 
 		case 5:
-			/* Дополнительные опции: поиск максимального значения и аргумента */
+			/* Дополнительные опции: поиск значений */
 			puts("\n------------ ДОПОЛНИТЕЛЬНЫЕ ОПЦИИ ------------");
 			puts("1. Определение максимального значения функции на интервале");
 			puts("2. Линейный поиск аргумента x по заданному значению функции");
@@ -464,12 +459,12 @@ int main()
 					puts("Ошибка: неверные границы или шаг!");
 					break;
 				}
-				found_max = find_max_interval(pactive_fn, start_x, end_x, step_h, &max_x, &max_y);
-				if (!found_max) {
+				max_y = find_max_interval(pactive_fn, start_x, end_x, step_h);
+				if (max_y == -DBL_MAX) {
 					puts("Ошибка: на заданном отрезке нет точек в ОДЗ!");
 				}
 				else {
-					printf("Максимальное значение: %c(%.4lf) = %.6lf\n", fn_name, max_x, max_y);
+					printf("Максимальное значение: %c(x) = %.6lf\n", fn_name, max_y);
 				}
 			}
 			else if (opt_choice == 2) {
@@ -649,10 +644,10 @@ int calc_tab_interval(TFun pfn, double start_x, double end_x, double step_h, int
 /*
  * Заполняет матрицу символов для текстового графика функции
  * x_left, x_right - границы отрезка; pfn - указатель на функцию
- * canvas - двумерный массив символов; pymin, pymax - границы значений Y
+ * canvas - двумерный массив символов
  * возвращает 1 при успешном построении и 0, если точек в ОДЗ нет
  */
-int fill_plot_canvas(double x_left, double x_right, TFun pfn, char canvas[PLOT_W][PLOT_H], double* pymin, double* pymax)
+int fill_plot_canvas(double x_left, double x_right, TFun pfn, char canvas[PLOT_W][PLOT_H])
 {
 	double vals_y[PLOT_W];          /* значения функции по столбцам */
 	int valid_pt[PLOT_W];           /* флаги принадлежности ОДЗ */
@@ -736,8 +731,6 @@ int fill_plot_canvas(double x_left, double x_right, TFun pfn, char canvas[PLOT_W
 		}
 	}
 
-	*pymin = ymin;
-	*pymax = ymax;
 	return 1;
 }
 
@@ -800,15 +793,15 @@ int fill_random_points(TFun pfn, double x_min, double x_max, int count_n, double
 /*
  * Находит максимальное значение функции на отрезке с заданным шагом
  * pfn - указатель на функцию; start_x, end_x - границы; step_h - шаг
- * pmax_x, pmax_y - указатели для записи координаты и значения максимума
- * возвращает 1 при успешном поиске и 0, если на отрезке нет точек в ОДЗ
+ * возвращает максимальное значение функции или -DBL_MAX, если точек в ОДЗ нет
  */
-int find_max_interval(TFun pfn, double start_x, double end_x, double step_h, double* pmax_x, double* pmax_y)
+double find_max_interval(TFun pfn, double start_x, double end_x, double step_h)
 {
 	int step_idx = 0;
 	int has_valid = 0;
 	double cur_x;
 	double cur_y;
+	double max_y = -DBL_MAX;
 	double eps;
 
 	eps = DOMAIN_EPS * (1.0 + fabs(end_x));
@@ -820,15 +813,14 @@ int find_max_interval(TFun pfn, double start_x, double end_x, double step_h, dou
 		}
 		if (is_in_domain(pfn, cur_x)) {
 			cur_y = pfn(cur_x);
-			if (!has_valid || cur_y > *pmax_y) {
-				*pmax_y = cur_y;
-				*pmax_x = cur_x;
+			if (!has_valid || cur_y > max_y) {
+				max_y = cur_y;
 				has_valid = 1;
 			}
 		}
 		step_idx++;
 	}
-	return has_valid;
+	return max_y;
 }
 
 /*
