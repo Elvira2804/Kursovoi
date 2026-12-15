@@ -18,7 +18,6 @@
 
 #define PLOT_W 60
 #define PLOT_H 40
-#define MAX_FILENAME 128
 #define TEN_POINTS 10
 #define DOMAIN_EPS 1e-12
 #define RAND_MARGIN 1e-6
@@ -35,8 +34,6 @@ int calc_tab_interval(TFun pfn, double start_x, double end_x, double step_h, int
 int fill_plot_canvas(double x_left, double x_right, TFun pfn, char canvas[PLOT_W][PLOT_H], double* pymin, double* pymax);
 int fill_ten_steps(TFun pfn, double x_min, double step_dx, double* px, double* py, int* pvalid);
 int fill_random_points(TFun pfn, double x_min, double x_max, int count_n, double* px, double* py, int* pvalid);
-int read_args_from_file(const char* pfile_name, double* px, int max_count);
-int write_table_to_file(const char* pfile_name, TFun pfn, double start_x, double end_x, double step_h, char fn_name);
 int find_max_interval(TFun pfn, double start_x, double end_x, double step_h, double* pmax_x, double* pmax_y);
 int find_arg_linear(TFun pfn, double start_x, double end_x, double step_h, double target_y, double tol_eps, double* pfound_x, double* pfound_y, int max_count);
 int delete_repeats(int* parr, int size);
@@ -75,7 +72,6 @@ int main()
 	char left_br;                   /* левая скобка интервала */
 	char right_br;                  /* правая скобка интервала */
 	char fn_name;                   /* буквенное имя функции ('Y' или 'V') */
-	char file_name[MAX_FILENAME];   /* имя текстового файла */
 	char canvas[PLOT_W][PLOT_H];    /* матрица символов для вывода графика */
 	TFun pactive_fn = 0;            /* указатель на текущую выбранную функцию */
 
@@ -198,7 +194,7 @@ int main()
 		printf("2. Табулировать функцию %c(x)\n", fn_name);
 		printf("3. Построить график функции %c(x)\n", fn_name);
 		puts("4. Специальные режимы расчета");
-		puts("5. Дополнительные опции (работа с файлами и поиск)");
+		puts("5. Дополнительные опции (поиск экстремума и аргумента)");
 		puts("0. Вернуться к выбору функции");
 		printf("Ваш выбор: ");
 
@@ -449,12 +445,10 @@ int main()
 			break;
 
 		case 5:
-			/* Дополнительные опции: работа с файлами и поиск значений */
+			/* Дополнительные опции: поиск максимального значения и аргумента */
 			puts("\n------------ ДОПОЛНИТЕЛЬНЫЕ ОПЦИИ ------------");
-			puts("1. Считывание значений аргумента x из файла");
-			puts("2. Вывод таблицы значений функции в файл");
-			puts("3. Определение максимального значения функции на интервале");
-			puts("4. Линейный поиск аргумента x по заданному значению функции");
+			puts("1. Определение максимального значения функции на интервале");
+			puts("2. Линейный поиск аргумента x по заданному значению функции");
 			printf("Ваш выбор: ");
 
 			scan_res = scanf("%d", &opt_choice);
@@ -464,60 +458,6 @@ int main()
 			}
 
 			if (opt_choice == 1) {
-				printf("\nВведите имя файла с аргументами (например, input.txt): ");
-				scan_res = scanf("%127s", file_name);
-				if (scan_res != 1) {
-					puts("Ошибка: неверное имя файла!");
-					break;
-				}
-				px = (double*)malloc((size_t)MAX_FILENAME * sizeof(double));
-				if (px == 0) {
-					puts("Ошибка: недостаточно памяти!");
-					break;
-				}
-				count = read_args_from_file(file_name, px, MAX_FILENAME);
-				if (count == -1) {
-					printf("Ошибка: не удалось открыть файл '%s'!\n", file_name);
-				}
-				else if (count == 0) {
-					puts("Предупреждение: в файле не найдено ни одного числа.");
-				}
-				else {
-					printf("\nРезультаты из файла '%s':\n", file_name);
-					for (i = 0; i < count; i++) {
-						if (!is_in_domain(pactive_fn, px[i])) {
-							printf("x = %10.4lf   ->     вне ОДЗ\n", px[i]);
-						}
-						else {
-							printf("x = %10.4lf   ->     %c(x) = %12.6lf\n", px[i], fn_name, pactive_fn(px[i]));
-						}
-					}
-				}
-				free(px);
-				px = 0;
-			}
-			else if (opt_choice == 2) {
-				printf("\nВведите имя файла для сохранения (например, output.txt): ");
-				scan_res = scanf("%127s", file_name);
-				if (scan_res != 1) {
-					puts("Ошибка: неверное имя файла!");
-					break;
-				}
-				printf("Введите границы отрезка [xn xk] и шаг h: ");
-				scan_res = scanf("%lf %lf %lf", &start_x, &end_x, &step_h);
-				if (scan_res != 3 || start_x >= end_x || step_h <= 0.0) {
-					puts("Ошибка: неверные границы или шаг!");
-					break;
-				}
-				count = write_table_to_file(file_name, pactive_fn, start_x, end_x, step_h, fn_name);
-				if (count == -1) {
-					printf("Ошибка: не удалось создать файл '%s'!\n", file_name);
-				}
-				else {
-					printf("Таблица сохранена в файл '%s' (строк: %d).\n", file_name, count);
-				}
-			}
-			else if (opt_choice == 3) {
 				printf("\nВведите границы отрезка [xn xk] и шаг h: ");
 				scan_res = scanf("%lf %lf %lf", &start_x, &end_x, &step_h);
 				if (scan_res != 3 || start_x >= end_x || step_h <= 0.0) {
@@ -532,7 +472,7 @@ int main()
 					printf("Максимальное значение: %c(%.4lf) = %.6lf\n", fn_name, max_x, max_y);
 				}
 			}
-			else if (opt_choice == 4) {
+			else if (opt_choice == 2) {
 				printf("\nВведите границы отрезка [xn xk] и шаг поиска h: ");
 				scan_res = scanf("%lf %lf %lf", &start_x, &end_x, &step_h);
 				if (scan_res != 3 || start_x >= end_x || step_h <= 0.0) {
@@ -603,10 +543,10 @@ double calc_y(double x)
  */
 double calc_v(double x)
 {
-	if (x < 0.0) {
+	if (x < -DOMAIN_EPS) {
 		return (fabs(x) / (1.0 + x * x)) * exp(-2.0 * x);
 	}
-	else if (x >= 0.0 && x < 1.0) {
+	else if (x < 1.0 - DOMAIN_EPS) {
 		return sqrt(1.0 + x * x);
 	}
 	else {
@@ -855,71 +795,6 @@ int fill_random_points(TFun pfn, double x_min, double x_max, int count_n, double
 		}
 	}
 	return count_n;
-}
-
-/*
- * Считывает вещественные аргументы из текстового файла в массив px
- * pfile_name - имя файла; px - выходной массив; max_count - емкость массива
- * возвращает число прочитанных элементов или -1 при ошибке открытия файла
- */
-int read_args_from_file(const char* pfile_name, double* px, int max_count)
-{
-	int count = 0;
-	FILE* pfp;
-
-	pfp = fopen(pfile_name, "r");
-	if (pfp == 0) {
-		return -1;
-	}
-
-	while (count < max_count && fscanf(pfp, "%lf", &px[count]) == 1) {
-		count++;
-	}
-
-	fclose(pfp);
-	return count;
-}
-
-/*
- * Записывает таблицу значений функции на отрезке в текстовый файл
- * pfile_name - имя файла; pfn - указатель на функцию
- * start_x, end_x - границы отрезка; step_h - шаг; fn_name - имя функции
- * возвращает количество записанных строк или -1 при ошибке создания файла
- */
-int write_table_to_file(const char* pfile_name, TFun pfn, double start_x, double end_x, double step_h, char fn_name)
-{
-	int count = 0;
-	int step_idx = 0;
-	double cur_x;
-	double eps;
-	FILE* pfp;
-
-	pfp = fopen(pfile_name, "w");
-	if (pfp == 0) {
-		return -1;
-	}
-
-	eps = DOMAIN_EPS * (1.0 + fabs(end_x));
-	fprintf(pfp, "        x        |       %c(x)\n", fn_name);
-	fprintf(pfp, "--------------------------------------\n");
-
-	while (1) {
-		cur_x = start_x + step_idx * step_h;
-		if (cur_x > end_x + eps) {
-			break;
-		}
-		if (!is_in_domain(pfn, cur_x)) {
-			fprintf(pfp, " %15.4lf |     вне ОДЗ\n", cur_x);
-		}
-		else {
-			fprintf(pfp, " %15.4lf | %15.6lf\n", cur_x, pfn(cur_x));
-		}
-		count++;
-		step_idx++;
-	}
-
-	fclose(pfp);
-	return count;
 }
 
 /*
